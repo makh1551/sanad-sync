@@ -1,5 +1,5 @@
 importScripts('card.js');
-const BASE = 'https://taqweem.wasl.uk';
+const BASE = 'https://sanad.wasl.uk';
 const SEC = { '1': 'أ', '2': 'ب', '3': 'ج', '4': 'د', '5': 'هـ', '6': 'و' };
 const GR = { 'اول': 'الأول', 'أول': 'الأول', 'ثاني': 'الثاني', 'ثالث': 'الثالث', 'رابع': 'الرابع', 'خامس': 'الخامس', 'سادس': 'السادس' };
 const riyadh = () => new Date(Date.now() + 3 * 3600e3);

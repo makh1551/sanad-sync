@@ -1,6 +1,8 @@
 // يعمل داخل موقع التقويم: يستلم مفتاح المزامنة من لوحة إدارة سند عند ضغط «اربط أداة هذا المتصفح»
 (function () {
-  const ORIGIN = 'https://taqweem.wasl.uk';
+  const OK = ['https://sanad.wasl.uk', 'https://taqweem.wasl.uk'];
+  if (OK.indexOf(location.origin) < 0) return;
+  const ORIGIN = location.origin;
   const hello = () => window.postMessage({ type: 'sanad-ext', version: chrome.runtime.getManifest().version }, ORIGIN);
   window.addEventListener('message', e => {
     if (e.source !== window || e.origin !== ORIGIN) return;
