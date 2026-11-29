@@ -146,6 +146,48 @@ async function syncBehavior(pin) {
   return 'السلوك: ' + (res.count != null ? res.count : d.rows.length) + ' مخالفة ✅';
 }
 
+// تُنفَّذ داخل صفحة «حصص الانتظار» في التحضير الذكي (قراءة فقط): الحصة، الفصل، المادة، الغائب، المنتظر المسند
+async function scrapeWaiting() {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const mask = s => String(s || '').replace(/\s+/g, ' ').trim();
+  for (let i = 0; i < 25 && !document.querySelector('.tt-card, .tt-wper'); i++) await sleep(1000);
+  await sleep(1500);
+  const loaded = !!document.querySelector('.tt-card, .tt-wper') || /حصص الانتظار/.test(document.body.innerText || '');
+  const items = [];
+  document.querySelectorAll('.tt-wper').forEach(per => {
+    const h = mask((per.querySelector('.tt-wper-h') || {}).innerText);
+    const pm = h.match(/الحصة\s*(\d+)/), tm = h.match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
+    per.querySelectorAll('.tt-witem').forEach(x => {
+      const w = x.querySelector('.what'); if (!w) return;
+      const cls = mask((w.querySelector('b') || {}).innerText);
+      const sm = w.querySelector('small:not(.tt-wtags)');
+      const absent = mask(sm ? sm.innerText : '').replace(/^بدلاً من\s*/, '');
+      let subj = ''; w.childNodes.forEach(n => { if (n.nodeType === 3) subj += n.textContent; }); subj = mask(subj).replace(/^[—\-–\s]+/, '');
+      const sel = x.querySelector('select');
+      const sub = sel && sel.selectedIndex > 0 ? mask(sel.options[sel.selectedIndex].text).split(' — ')[0] : '';
+      const st = mask((x.querySelector('.st') || {}).innerText).replace(/إعادة الإرسال|إرسال التكليف|إلغاء/g, '').replace(/\s+/g, ' ').trim();
+      items.push({ p: pm ? +pm[1] : 0, from: tm ? tm[1] : '', to: tm ? tm[2] : '', cls, subj, absent, sub, ok: x.classList.contains('s-confirmed'), st });
+    });
+  });
+  const d = document.querySelector('input[type=date]');
+  return { loaded, date: d ? d.value : '', items };
+}
+
+async function syncWaiting(pin) {
+  const tab = await chrome.tabs.create({ url: 'https://s.tahdir.net/_table/waiting?date=' + today(), active: false });
+  let d;
+  try {
+    await waitLoad(tab.id);
+    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: scrapeWaiting });
+    d = (r && r.result) || { loaded: false, items: [] };
+  } finally { try { await chrome.tabs.remove(tab.id); } catch (e) {} }
+  if (!d.loaded) return 'الانتظار: لم تظهر صفحة حصص الانتظار.';
+  if (d.date && d.date !== today()) return 'الانتظار: الصفحة المعروضة ليست لتاريخ اليوم.';
+  const res = await post('/api/sync', pin, { kind: 'waiting', date: today(), items: d.items.slice(0, 80) });
+  const un = d.items.filter(x => !x.sub).length;
+  return 'الانتظار: ' + (res.count != null ? res.count : d.items.length) + ' حصة' + (un ? '، ' + un + ' بلا إسناد' : '') + ' ✅';
+}
+
 async function syncTeachers(pin) {
   const d = await grab('https://s.tahdir.net/_teachers/reports/daily');
   if (!d.rows.length) return 'المعلمون: التقرير فارغ أو لم يظهر.';
@@ -358,7 +400,7 @@ async function syncAll(manual) {
   const out = [];
   try {
     // المهام السريعة أولاً: حضور الطلاب والمعلمين والسلوك
-    for (const f of [syncStudents, syncTeachers, syncBehavior]) { try { out.push(await f(pin)); } catch (e) { out.push('خطأ: ' + (e.message || e)); } }
+    for (const f of [syncStudents, syncTeachers, syncWaiting, syncBehavior]) { try { out.push(await f(pin)); } catch (e) { out.push('خطأ: ' + (e.message || e)); } }
     // المهام الطويلة تُنفَّذ واحدة واحدة في الخلفية، كل مهمة في تشغيل مستقل حتى لا يوقفها المتصفح
     const st = await chrome.storage.local.get(['dirDay', 'extraDay', 'madLoginsDay', 'madPlanWeek', 'madCloseWeek', 'ttDay', 'queue']);
     const q = [];
