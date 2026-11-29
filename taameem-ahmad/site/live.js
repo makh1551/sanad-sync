@@ -6,7 +6,7 @@
   const S = document.currentScript || document.querySelector('script[data-taameem]');
   const TK = (S && S.dataset.token) || '';
   const BASE = 'https://sk-22.wasl.uk';
-  const VER = '1.3.0';
+  const VER = '1.4.0';
   const norm = s => (s || '').replace(/[ًٌٍَُِّْـ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
   const GROUPS = [{"t": "معلمو السلمي", "re": "معلم", "re2": "السلمي"}, {"t": "معلمو الملك خالد", "re": "معلم", "re2": "خالد"}, {"t": "إداريو السلمي", "re": "اداري|ادراي", "re2": "السلمي"}, {"t": "إداريو الملك خالد", "re": "اداري|ادراي", "re2": "خالد"}, {"t": "كل المعلمين", "re": "معلم"}, {"t": "كل الإداريين", "re": "اداري|ادراي"}, {"t": "القيادة", "re": "مدير|وكيل"}, {"t": "الوكلاء", "re": "وكيل"}, {"t": "الموجهون ورائد النشاط", "re": "موجه|رائد"}, {"t": "المدير", "re": "مدير"}];
   const roleOf = n => { const m = String(n || '').match(/\(([^)]*)\)/); return norm(m ? m[1] : ''); };
@@ -92,6 +92,43 @@
       if (b && b.querySelectorAll(':scope > .form-check').length > 2 && /\(/.test(b.textContent)) seen.add(b);
     });
     seen.forEach(b => { if (!b.dataset.ta) build(b); });
+    genBox();
+  }
+
+
+  // ---------- مولّد الرسالة: كلمة أو كلمتان ← تعميم كامل (يملأ الحقول فقط ولا يرسل) ----------
+  const setVal = (el, v) => { const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value'); d.set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  function genBox() {
+    if (!TK || document.getElementById('ta-gen')) return;
+    const onMail = /^\/_teachers\/mails\/send/.test(location.pathname), onMsg = /^\/_teachers\/send/.test(location.pathname);
+    if (!onMail && !onMsg) return;
+    const title = onMail ? document.querySelector('input[placeholder*="عنوان"]') : null;
+    const body = [...document.querySelectorAll('textarea')].find(t => /اكتب (المحتوى|الرسالة)/.test(t.placeholder || ''));
+    const anchor = title || body; if (!anchor) return;
+    const box = document.createElement('div'); box.id = 'ta-gen'; box.className = 'ta-bar';
+    box.innerHTML = '<div class="ta-h"><b>✨ مولّد الرسالة</b> — اكتب كلمة أو كلمتين، ويكتب لك ' + (onMail ? 'العنوان والمحتوى ورسالة المعلم' : 'الرسالة') + ' (تملأ الحقول فقط ولا ترسل)</div>' +
+      '<div class="ta-line"><input id="ta-gw" placeholder="مثال: اختبارات نافس" style="flex:1;min-width:180px;border:1px solid #0DA9A6;border-radius:10px;padding:5px 10px;font:inherit">' +
+      '<select id="ta-gt" style="border:1px solid #0DA9A6;border-radius:10px;padding:5px;font:inherit"><option value="rasmi">رسمي</option><option value="mukhtasar">مختصر</option><option value="tathkir">تذكير</option><option value="shukr">شكر</option></select></div>' +
+      '<div class="ta-line" id="ta-gl"></div>';
+    const wrap = anchor.closest('.form-group') || anchor.parentElement;
+    wrap.parentElement.insertBefore(box, wrap);
+    const go = btn('توليد ✨', 'ta-add', async () => {
+      const w = box.querySelector('#ta-gw').value.trim(); if (!w) return box.querySelector('#ta-gw').focus();
+      const st = box.querySelector('.ta-h'); const old = st.innerHTML; st.innerHTML = '<b>✨ جارٍ الكتابة…</b>';
+      try {
+        const r = await api('/api/gen', { method: 'POST', body: JSON.stringify({ w, kind: onMail ? 'mail' : 'msg', tone: box.querySelector('#ta-gt').value }) });
+        if (!r.ok) throw new Error(r.error || '');
+        if (onMail) {
+          if (title) setVal(title, r.title);
+          if (body) setVal(body, r.content);
+          const tm = [...document.querySelectorAll('textarea')].find(t => t !== body && /\{link\}/.test(t.value + (t.placeholder || '')));
+          if (tm && r.msg) setVal(tm, r.msg);
+        } else if (body) setVal(body, r.msg || r.content);
+        st.innerHTML = old;
+      } catch (e) { st.innerHTML = old + ' <span style="color:#c0392b">تعذّر التوليد، حاول مرة أخرى</span>'; }
+    });
+    box.querySelector('#ta-gl').appendChild(go);
+    box.querySelector('#ta-gw').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
   }
 
   // ---------- المزامنة (قراءة فقط) ----------
