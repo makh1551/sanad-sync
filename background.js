@@ -11,8 +11,11 @@ const weekKey = () => { const n = riyadh(); n.setUTCDate(n.getUTCDate() - n.getU
 async function scrape() {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let last = -1, stable = 0;
+  let shown = false;
   for (let i = 0; i < 60; i++) {
     const n = document.querySelectorAll('table tbody tr').length;
+    // بعض تقارير التحضير الذكي لا تظهر إلا بعد ضغط «عرض التقرير» (زر عرض فقط)
+    if (!shown && n === 0 && i >= 2) { const vb = [...document.querySelectorAll('button, input[type=submit]')].find(x => /^\s*عرض التقرير/.test(x.innerText || x.value || '')); if (vb) { shown = true; vb.click(); } }
     if (n > 0 && n === last) stable++; else stable = 0;
     last = n;
     if (stable >= 3) break;
