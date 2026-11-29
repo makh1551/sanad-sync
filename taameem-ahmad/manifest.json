@@ -1,9 +1,11 @@
 {
   "manifest_version": 3,
   "name": "تعاميم أحمد",
-  "version": "1.1.0",
-  "description": "مجموعات المستلمين في تعاميم التحضير الذكي ومزامنتها مع لوحة sk-22.wasl.uk وسند. تتحدّث مباشرة من الموقع. إعداد: الفريق التقني بالمدرسة",
-  "permissions": ["storage"],
+  "version": "1.2.0",
+  "description": "مجموعات المستلمين ومولّد الرسائل في تعاميم التحضير الذكي ومزامنتها مع لوحة sk-22.wasl.uk وسند. تتحدّث مباشرة من الموقع. إعداد: الفريق التقني بالمدرسة",
+  "permissions": ["storage", "scripting"],
+  "host_permissions": ["https://s.tahdir.net/*", "https://sk-22.wasl.uk/*"],
+  "background": { "service_worker": "background.js" },
   "content_scripts": [
     { "matches": ["https://s.tahdir.net/*"], "js": ["loader.js"], "run_at": "document_idle" },
     { "matches": ["https://sk-22.wasl.uk/*"], "js": ["pair.js"], "run_at": "document_start" }
