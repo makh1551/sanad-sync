@@ -414,6 +414,14 @@ async function toJpg(c) {
 }
 
 // صور الجداول الأسبوعية: صورة لكل معلم، مرة في اليوم
+async function syncCard() {
+  const { pin, device } = await chrome.storage.local.get(['pin', 'device']);
+  if (!pin && !device) return;
+  const d = await post('/api/sync', pin, { kind: 'card_data' });
+  const c = new OffscreenCanvas(1080, 1080);
+  drawCard(c.getContext('2d'), d);
+  await post('/api/sync', pin, { kind: 'card', jpg: await toJpg(c) });
+}
 async function syncTTImages(pin) {
   const d = await post('/api/sync', pin, { kind: 'tt_data' });
   const T = d.teachers || []; if (!T.length) return 'صور الجداول: لم يصل جدول من سند.';
