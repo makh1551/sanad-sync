@@ -28,7 +28,7 @@ function jobs(J) {
 function link(d) {
   if (d.device) $('link').innerHTML = '<span class="chip g">مرتبطة بسند</span> ' + esc(d.deviceName || '');
   else if (d.pin) $('link').innerHTML = '<span class="chip o">رمز قديم</span> الأفضل ربطها من لوحة إدارة سند.';
-  else $('link').innerHTML = '<span class="chip r">غير مرتبطة</span> افتح <a href="https://sanad.wasl.uk/idara" target="_blank">لوحة إدارة سند</a> واضغط «اربط أداة هذا المتصفح».';
+  else { $('link').innerHTML = '<span class="chip r">غير مرتبطة</span> <a href="https://sanad.wasl.uk/idara#ext" target="_blank">افتح صفحة الربط</a> واضغط «اربط أداة هذا المتصفح».'; if (!sessionStorage.getItem('opened')) { sessionStorage.setItem('opened', '1'); chrome.storage.local.get('pairOpenAt', s => { if (Date.now() - (s.pairOpenAt || 0) > 6e5) { chrome.storage.local.set({ pairOpenAt: Date.now() }); chrome.tabs.create({ url: 'https://sanad.wasl.uk/idara#ext' }); } }); } }
 }
 chrome.storage.local.get(['pin', 'device', 'deviceName', 'auto', 'last', 'jobs', 'okAt'], d => { OKAT = d.okAt || {}; link(d); $('auto').checked = d.auto !== false; show(d.last); jobs(d.jobs); });
 $('jobs').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; b.disabled = true; chrome.runtime.sendMessage({ type: 'retry', k: b.dataset.k }); });

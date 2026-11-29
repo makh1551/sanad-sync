@@ -34,7 +34,30 @@
   }
   window.__sanadNizam = { plan, logins, kindOf };
   // تتعرف الأداة على صفحة المدرسة عند فتحها أول مرة
-  if (/\/SchoolManagment\/Actions\/Index\//i.test(location.pathname)) { try { chrome.storage.local.set({ madrasatiUrl: location.href, madrasatiName: school() }); } catch (e) {} }
+  // تتعرف الأداة على كل مدرسة تُفتح صفحتها، وعلى المدرستين معاً من صفحة «مدارس أبنائي»
+  function remember(id, url, name) {
+    try {
+      chrome.storage.local.get('madSchools', st => {
+        const M = st.madSchools || {}, o = M[id] || {};
+        const nm = name && !/الصفحة الرئيسية/.test(name) ? name.slice(0, 80) : (o.name || '');
+        M[id] = { url: url || o.url, name: nm };
+        chrome.storage.local.set({ madSchools: M });
+      });
+    } catch (e) {}
+  }
+  const idOf = h => { const m = String(h).match(/\/SchoolManagment\/Actions\/Index\/([^\/?#]+)/i); return m ? m[1] : ''; };
+  if (idOf(location.pathname)) { remember(idOf(location.pathname), location.href, ''); try { chrome.storage.local.set({ madrasatiUrl: location.href }); } catch (e) {} }
+  function scanSchools() {
+    document.querySelectorAll('a[href*="/SchoolManagment/Actions/Index/"]').forEach(a => {
+      const id = idOf(a.href); if (!id) return;
+      let el = a, name = '';
+      for (let i = 0; i < 8 && el; i++, el = el.parentElement) {
+        if (/إجمالي الطلاب/.test(el.innerText || '')) { name = (el.innerText || '').split('\n').map(x => x.trim()).filter(Boolean)[0] || ''; break; }
+      }
+      remember(id, a.href, name);
+    });
+  }
+  if (/\/Dashboards\/Schools/i.test(location.pathname)) { let n = 0; const iv = setInterval(() => { scanSchools(); if (++n > 5) clearInterval(iv); }, 2000); }
   let btn = null;
   function ensure() {
     const root = document.getElementById('nizam-report');

@@ -279,23 +279,32 @@ async function nizamRun(kind) {
 
 async function syncMadrasati(pin, kind) {
   const label = kind === 'logins' ? 'دخول مدرستي' : 'الخطة الأسبوعية';
-  const { madrasatiUrl } = await chrome.storage.local.get('madrasatiUrl');
-  if (!madrasatiUrl) return label + ': افتح صفحة المدرسة في منصة مدرستي مرة واحدة لتتعرف عليها الأداة.';
-  const tab = await chrome.tabs.create({ url: madrasatiUrl, active: false });
-  try {
-    await waitLoad(tab.id);
-    await new Promise(r => setTimeout(r, 3000));
-    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: nizamRun, args: [kind] });
-    const res = (r && r.result) || { error: 'لا رد من الصفحة' };
-    if (res.error) return label + ': ' + res.error;
-    const p = res.payload || {};
-    if (kind === 'logins' && !(p.rows || []).length) return label + ': السجل فارغ.';
-    if (kind === 'weekly_plan' && !(p.classes || []).length) return label + ': لم أجد خطة.';
-    const out = await post('/api/sync', pin, Object.assign({ kind, date: today() }, p));
-    return label + ': ' + (out.count || 0) + (kind === 'logins' ? ' مستخدماً' : ' فصلاً') + ' ✅';
-  } finally {
-    try { await chrome.tabs.remove(tab.id); } catch (e) {}
+  const st = await chrome.storage.local.get(['madrasatiUrl', 'madSchools']);
+  let list = Object.entries(st.madSchools || {}).filter(e => e[1] && e[1].url).map(e => ({ sid: e[0], url: e[1].url, name: e[1].name || '' }));
+  if (!list.length && st.madrasatiUrl) list = [{ sid: '', url: st.madrasatiUrl, name: '' }];
+  if (!list.length) return label + ': افتح صفحة «مدارس أبنائي» في منصة مدرستي مرة واحدة لتتعرف الأداة على المدرستين.';
+  const parts = []; let good = 0;
+  for (const sc of list.slice(0, 4)) {
+    const tag = sc.name ? sc.name.replace(/^ابتدائية\s*/, '').slice(0, 22) + ' ' : '';
+    const tab = await chrome.tabs.create({ url: sc.url, active: false });
+    try {
+      await waitLoad(tab.id);
+      await new Promise(r => setTimeout(r, 3000));
+      const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: nizamRun, args: [kind] });
+      const res = (r && r.result) || { error: 'لا رد من الصفحة' };
+      if (res.error) { parts.push(tag + res.error); continue; }
+      const p = res.payload || {};
+      if (kind === 'logins' && !(p.rows || []).length) { parts.push(tag + 'السجل فارغ'); continue; }
+      if (kind === 'weekly_plan' && !(p.classes || []).length) { parts.push(tag + 'لم أجد خطة'); continue; }
+      const body = Object.assign({ kind, date: today() }, p);
+      if (sc.sid) { body.sid = sc.sid; body.school = sc.name || p.school || ''; }
+      const out = await post('/api/sync', pin, body);
+      parts.push(tag + (out.count || 0) + (kind === 'logins' ? ' مستخدماً' : ' فصلاً')); good++;
+    } catch (e) { parts.push(tag + 'تعذّر: ' + String(e && e.message || e).slice(0, 60)); }
+    finally { try { await chrome.tabs.remove(tab.id); } catch (e) {} }
   }
+  const hint = list.length < 2 ? ' (مدرسة واحدة فقط. افتح «مدارس أبنائي» في مدرستي لتُضاف الثانية)' : '';
+  return label + ': ' + parts.join(' · ') + (good === list.length ? ' ✅' : '') + hint;
 }
 
 async function syncAll(manual) {
@@ -461,6 +470,8 @@ async function selfCheck() {
 
 const setAlarms = () => { chrome.alarms.create('sanad', { periodInMinutes: 30 }); chrome.alarms.create('sanadcard', { periodInMinutes: 5 }); chrome.storage.local.get(['queue', 'job'], s => { if ((s.queue || []).length || s.job) chrome.alarms.create('sanadq', { delayInMinutes: 0.1, periodInMinutes: 0.5 }); }); };
 chrome.runtime.onInstalled.addListener(setAlarms);
+// عند أول تثبيت: تُفتح صفحة الربط في إدارة سند تلقائياً إن لم تكن الأداة مرتبطة
+chrome.runtime.onInstalled.addListener(d => { if (d.reason !== 'install') return; chrome.storage.local.get(['device', 'pin'], s => { if (!s.device && !s.pin) chrome.tabs.create({ url: BASE + '/idara#ext' }); }); });
 chrome.runtime.onStartup.addListener(setAlarms);
 chrome.alarms.onAlarm.addListener(async a => {
   if (a.name === 'sanadq') { await runQueue(); return; }
