@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="moe">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>تعاميم المدرسة · السلمي والملك خالد</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+[data-theme=moe]{--p:35.6% 0.06 228;--pc:100% 0 0;--s:64% 0.11 190;--sc:100% 0 0;--a:63% 0.15 155;--ac:100% 0 0;--b1:100% 0 0;--b2:96.5% 0.003 60;--b3:92% 0.005 60;--bc:24% 0.005 0;--rounded-box:1rem}
+body{font-family:Tajawal,sans-serif;background:#F3F1EF}
+.grad{height:5px;background:linear-gradient(90deg,#07A869,#0DA9A6,#3D7EB9)}
+.bar-bg{background:#e8eef0;border-radius:99px;height:8px;overflow:hidden}.bar-in{height:100%;border-radius:99px}
+.hide{display:none!important}
+</style>
+</head>
+<body class="min-h-screen">
+<header class="bg-[#15445A] text-white">
+  <div class="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+    <img id="logo" class="h-11 bg-white rounded-lg p-1" alt="وزارة التعليم">
+    <div class="flex-1">
+      <div class="text-lg font-extrabold">تعاميم المدرسة</div>
+      <div class="text-xs opacity-80">ابتدائية أبي عبدالرحمن السلمي · ابتدائية الملك خالد — ينبع</div>
+    </div>
+    <div id="syncInfo" class="text-xs text-left opacity-90"></div>
+  </div>
+  <div class="grad"></div>
+</header>
+
+<!-- الدخول -->
+<section id="login" class="max-w-sm mx-auto mt-16 card bg-base-100 shadow">
+  <div class="card-body text-center">
+    <i class="ti ti-lock text-4xl text-[#0DA9A6]"></i>
+    <h2 class="font-bold text-lg">الدخول إلى لوحة التعاميم</h2>
+    <input id="pin" type="password" inputmode="numeric" class="input input-bordered text-center text-xl tracking-widest" placeholder="الرمز">
+    <button id="go" class="btn btn-primary">دخول</button>
+    <div id="lerr" class="text-error text-sm"></div>
+  </div>
+</section>
+
+<main id="app" class="hide max-w-6xl mx-auto px-4 py-5">
+  <div role="tablist" class="tabs tabs-boxed bg-base-100 mb-4 w-fit">
+    <a role="tab" class="tab tab-active" data-tab="dash"><i class="ti ti-layout-dashboard ml-1"></i>اللوحة</a>
+    <a role="tab" class="tab" data-tab="groups"><i class="ti ti-users-group ml-1"></i>المجموعات</a>
+    <a role="tab" class="tab" data-tab="tool"><i class="ti ti-puzzle ml-1"></i>الأداة</a>
+    <a role="tab" class="tab" data-tab="log"><i class="ti ti-history ml-1"></i>سجل التذكيرات</a>
+  </div>
+
+  <!-- اللوحة -->
+  <section id="t-dash">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4" id="kpis"></div>
+    <div class="card bg-base-100 shadow-sm mb-4"><div class="card-body p-4">
+      <div class="font-bold mb-2">نسبة القراءة والتوقيع — آخر التعاميم</div>
+      <div class="h-56"><canvas id="ch"></canvas></div>
+    </div></div>
+    <div class="flex flex-wrap gap-2 items-center mb-3">
+      <input id="q" class="input input-sm input-bordered w-64" placeholder="بحث في عنوان التعميم">
+      <label class="label cursor-pointer gap-2"><input id="onlyAll" type="checkbox" class="checkbox checkbox-sm"><span class="text-sm">المرسلة لعشرة فأكثر فقط</span></label>
+    </div>
+    <div id="list" class="grid gap-3"></div>
+  </section>
+
+  <!-- المجموعات -->
+  <section id="t-groups" class="hide">
+    <div class="card bg-base-100 shadow-sm mb-4"><div class="card-body p-4">
+      <div class="font-bold">المجموعات الجاهزة</div>
+      <p class="text-sm opacity-70">تُبنى تلقائياً من الوظيفة المكتوبة بين قوسين بجانب اسم الموظف في التحضير الذكي.</p>
+      <div id="gBuilt" class="grid md:grid-cols-3 gap-2 mt-2"></div>
+    </div></div>
+    <div class="card bg-base-100 shadow-sm"><div class="card-body p-4">
+      <div class="flex items-center justify-between"><div class="font-bold">المجموعات المخصصة</div>
+        <button class="btn btn-sm btn-accent" id="gNew"><i class="ti ti-plus"></i>مجموعة جديدة</button></div>
+      <p class="text-sm opacity-70">تظهر أزرارها أيضاً داخل صفحة التعاميم في التحضير الذكي على كل جهاز فيه الأداة.</p>
+      <div id="gCustom" class="grid md:grid-cols-2 gap-2 mt-2"></div>
+    </div></div>
+  </section>
+
+  <!-- الأداة -->
+  <section id="t-tool" class="hide">
+    <div class="card bg-base-100 shadow-sm"><div class="card-body p-5 leading-8">
+      <div class="font-bold text-lg"><i class="ti ti-puzzle"></i> أداة «تعاميم أحمد»</div>
+      <p>إضافة لمتصفح كروم أو إيدج. تضيف أزرار المجموعات في صفحة التعاميم، وتزامن التعاميم ومن قرأ ووقّع إلى هذه اللوحة كل 10 دقائق ما دام التحضير الذكي مفتوحاً. لا ترسل شيئاً من التحضير الذكي ولا تحذف.</p>
+      <div class="flex flex-wrap gap-2 my-2">
+        <a class="btn btn-primary" href="/tool.zip"><i class="ti ti-download"></i>تحميل الأداة</a>
+        <button class="btn btn-accent" id="pairBtn"><i class="ti ti-link"></i>اربط أداة هذا المتصفح</button>
+        <span id="pairState" class="self-center text-sm"></span>
+      </div>
+      <ol class="list-decimal pr-6 text-sm">
+        <li>حمّل الأداة وفك الضغط في مجلد ثابت لا تحذفه.</li>
+        <li>افتح <code dir="ltr">chrome://extensions</code> وفعّل «وضع المطوّر».</li>
+        <li>اضغط «تحميل إضافة غير مضغوطة» واختر مجلد <b>taameem-ahmad</b>.</li>
+        <li>ارجع لهذه الصفحة واضغط «اربط أداة هذا المتصفح».</li>
+        <li>افتح التعاميم في التحضير الذكي — تظهر شارة «تعاميم أحمد» أسفل الصفحة.</li>
+      </ol>
+      <div class="alert mt-3 text-sm"><i class="ti ti-refresh"></i><span><b>التحديثات مباشرة:</b> منطق الأداة وأزرارها يُجلب من هذا الموقع في كل فتح للصفحة، فلا حاجة لإعادة التثبيت عند أي تطوير. الإصدار الحالي: <b id="liveVer"></b></span></div>
+      <div class="text-sm opacity-70">المستودع: <code dir="ltr">github.com/makh1551/sanad-sync</code> — مجلد taameem-ahmad</div>
+    </div></div>
+  </section>
+
+  <!-- السجل -->
+  <section id="t-log" class="hide">
+    <div class="card bg-base-100 shadow-sm"><div class="card-body p-4"><div id="logList" class="text-sm"></div></div></div>
+  </section>
+</main>
+
+<!-- نافذة تفاصيل التعميم -->
+<dialog id="dlg" class="modal"><div class="modal-box max-w-3xl">
+  <form method="dialog"><button class="btn btn-sm btn-circle btn-ghost absolute left-2 top-2">✕</button></form>
+  <h3 id="dT" class="font-bold text-lg pl-8"></h3>
+  <div id="dMeta" class="text-sm opacity-70 mb-2"></div>
+  <div class="flex flex-wrap gap-1 mb-2" id="dGroups"></div>
+  <div class="flex flex-wrap gap-1 mb-3" id="dStat"></div>
+  <div id="dPeople" class="max-h-80 overflow-y-auto border rounded-lg"></div>
+  <div class="modal-action justify-between">
+    <span id="dSel" class="text-sm self-center"></span>
+    <button id="remBtn" class="btn btn-accent"><i class="ti ti-brand-whatsapp"></i>تذكير غير الموقّعين المعروضين</button>
+  </div>
+</div></dialog>
+
+<!-- نافذة تأكيد التذكير -->
+<dialog id="rdlg" class="modal"><div class="modal-box">
+  <h3 class="font-bold text-lg">تأكيد إرسال التذكير</h3>
+  <p class="text-sm opacity-80">يُرسل من رقم سند (جوال المدرسة) رسالة لكل اسم على حدة.</p>
+  <textarea id="rText" class="textarea textarea-bordered w-full h-32 mt-2"></textarea>
+  <div class="text-xs opacity-70">المتغيرات: {name} الاسم · {title} عنوان التعميم</div>
+  <div id="rList" class="text-sm mt-2 max-h-40 overflow-y-auto"></div>
+  <div class="modal-action">
+    <form method="dialog"><button class="btn">إلغاء</button></form>
+    <button id="rGo" class="btn btn-accent">تأكيد الإرسال</button>
+  </div>
+</div></dialog>
+
+<!-- نافذة مجموعة مخصصة -->
+<dialog id="gdlg" class="modal"><div class="modal-box">
+  <h3 class="font-bold text-lg">مجموعة مخصصة</h3>
+  <input id="gName" class="input input-bordered w-full mt-2" placeholder="اسم المجموعة">
+  <input id="gFind" class="input input-sm input-bordered w-full mt-2" placeholder="بحث بالاسم">
+  <div id="gPick" class="max-h-72 overflow-y-auto border rounded-lg mt-2 p-2 text-sm"></div>
+  <div class="modal-action">
+    <form method="dialog"><button class="btn">إلغاء</button></form>
+    <button id="gSave" class="btn btn-primary">حفظ</button>
+  </div>
+</div></dialog>
+
+<footer class="text-center text-sm opacity-70 py-6">إعداد: الفريق التقني بالمدرسة</footer>
+
+<script>
+const LOGO_SRC='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1NDAuOSA0MTEuMSI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4Mj0iNTQwLjkiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyYThjYTIiLz48c3RvcCBvZmZzZXQ9Ii41NSIgc3RvcC1jb2xvcj0iIzM0OWE4YiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzQxYWY2YyIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxnIGZpbGw9InVybCgjZykiPjxwYXRoIGQ9Ik00NzIgMTI4cS0xMCAxLTExIDExYTExIDExIDAgMCAwIDExIDExIDExIDExIDAgMCAwIDExLTExcTAtNS0zLTh0LTgtMyIvPjxwYXRoIGQ9Ik0zODUgMTQzcS00IDcgMyAxMmE5IDkgMCAwIDAgMTItNCA5IDkgMCAwIDAtOC0xM3EtNSAwLTcgNSIvPjxwYXRoIGQ9Ik00MjUgMTMyYTExIDExIDAgMCAwIDE2IDE0bDEtMWExMSAxMSAwIDAgMC0xNy0xMyIvPjxwYXRoIGQ9Ik0zNTYgMTU1cS01IDEtNiA2bDIgNWE2IDYgMCAwIDAgOCAwcTItMiAyLTUgMS0yLTItNHoiLz48cGF0aCBkPSJNNzMgMTI5cS0xMCAxLTEyIDExYTExIDExIDAgMCAwIDEyIDExIDExIDExIDAgMCAwIDExLTExIDExIDExIDAgMCAwLTExLTExYy0zIDAgMCAwIDAgMCIvPjxwYXRoIGQ9Ik0xNDggMTQwcS02IDUtMyAxMiA0IDcgMTIgM2wyLTFxMy01IDEtMTB0LTctNXoiLz48cGF0aCBkPSJNMTA3IDEzMXEtOCA4LTIgMTUgNiA4IDE1IDJsMS0xcTYtNSAxLTE0LTQtMy05LTQtNi0xLTYgMiIvPjxwYXRoIGQ9Ik0zNTUgMTE0cS0zIDggNCAxMiA2IDEgMTAtMmwyLTNhOSA5IDAgMCAwLTgtMTJxLTYgMC04IDUiLz48cGF0aCBkPSJNNDY5IDQ0cS0xMiAyLTE0IDE0IDEgNiA0IDEwIDQgNCAxMCA0dDEwLTRhMTQgMTQgMCAwIDAgMC0yMHEtNC00LTEwLTRjLTYgMCAwIDAgMCAwIi8+PHBhdGggZD0iTTI5NCAxMDdxLTEgNyA2IDggNCAxIDYtMmwyLTNhNyA3IDAgMCAwLTctOXEtNSAwLTcgNiIvPjxwYXRoIGQ9Ik0zMjQgODdxLTEgOCA1IDExYTkgOSAwIDAgMCAxMS01cTMtNy01LTExaC0zcS01IDAtNyA1Ii8+PHBhdGggZD0iTTM1NSA3MnEtNCAxMCA1IDE1YTExIDExIDAgMCAwIDE1LTVxMy05LTUtMTVsLTUtMXEtNiAwLTEwIDYiLz48cGF0aCBkPSJNMzg4IDYxcS02IDEwIDQgMTggOSA2IDE2LTJsMi0xcTYtMTAtNC0xOGExMyAxMyAwIDAgMC0xOCAzIi8+PHBhdGggZD0iTTQyNCA1NGExMyAxMyAwIDAgMCAxOSAxN2wxLTFxNy05LTItMTgtMy0zLTgtMy03IDAtMTAgNSIvPjxwYXRoIGQ9Ik00NTggMTAwcTAgNSA0IDkgMyAzIDkgM2w5LTMgMy05YTEyIDEyIDAgMCAwLTEyLTEzcS0xMiAxLTEzIDEzIi8+PHBhdGggZD0iTTI5MyAxNTJxMCA2IDYgOGw2LTIgMS00cTAtNi01LThoLTFxLTUgMS03IDYiLz48cGF0aCBkPSJNMzIzIDEzMWE4IDggMCAwIDAgMTMgOGwyLTNhOCA4IDAgMCAwLTgtMTFxLTUgMS03IDYiLz48cGF0aCBkPSJNMzg5IDEwMXEtNCA5IDMgMTUgNiA0IDEzLTJsMS0yYTEwIDEwIDAgMCAwLTktMTVxLTUtMS05IDUiLz48cGF0aCBkPSJNNDI0IDk0cS02IDkgMiAxNiA3IDUgMTUtMWwxLTFxNi05LTItMTZsLTctMnEtNCAwLTkgNCIvPjxwYXRoIGQ9Ik03NiA0NHEtMTMgMS0xNSAxNGExNCAxNCAwIDAgMCAxNSAxNCAxNCAxNCAwIDAgMCAxNC0xNCAxNCAxNCAwIDAgMC0xNC0xNCIvPjxwYXRoIGQ9Ik0yNDIgMTAycS02IDItNiA5IDIgNiA5IDVsMy0ycTMtMiAzLTYtMi02LTctNnoiLz48cGF0aCBkPSJNMjEwIDgzcS04IDQtNSAxMXQxMCA1bDQtMnEzLTQgMi05LTMtNS04LTV6Ii8+PHBhdGggZD0iTTE3NSA2OHEtOSA2LTUgMTVhMTEgMTEgMCAwIDAgMTggM3E1LTUgMi0xMy0zLTYtMTAtNmMtNyAwLTQgMS01IDEiLz48cGF0aCBkPSJtMTQ2IDU2LTggMnEtOCA4LTMgMThhMTMgMTMgMCAwIDAgMjAgMnE3LTcgMS0xNi0zLTYtMTAtNiIvPjxwYXRoIGQ9Ik0xMDMgNTRxLTkgOC0yIDE4IDkgOCAxOCAxbDEtMWExMyAxMyAwIDAgMC05LTIycS01IDAtOSAzIi8+PHBhdGggZD0iTTc0IDg4cS0xMiAxLTEzIDEzYy0xIDEyIDIgNiA0IDlxNCAzIDkgM2w5LTNhMTIgMTIgMCAwIDAgMC0xOHEtNC00LTktNCIvPjxwYXRoIGQ9Ik0yNDQgMTQ4cS02IDEtNiA3IDIgNiA4IDZhNiA2IDAgMCAwIDYtOHEtMi01LTctNmMtNSAwLTEgMS0xIDEiLz48cGF0aCBkPSJNMjEzIDEyN3EtOCAyLTYgOSAzIDggMTAgNmwzLTJxMy0zIDItOC0yLTYtNy02eiIvPjxwYXRoIGQ9Ik0xNzkgMTExcS04IDQtNSAxMWE5IDkgMCAwIDAgMTQgMyA5IDkgMCAwIDAtNi0xNXoiLz48cGF0aCBkPSJNMTQyIDk5cS03IDYtMyAxNGExMCAxMCAwIDEgMCAxNy0xMXEtMy01LTktNWMtNiAwLTMgMS01IDIiLz48cGF0aCBkPSJNMTA0IDkzcS04IDctMiAxNiA3IDggMTYgMmwxLTFhMTEgMTEgMCAwIDAtOC0xOXEtNSAwLTcgMiIvPjxwYXRoIGQ9Ik0xODkgMTU2cS02IDEtNiA2bDEgNHEyIDMgNSAyIDIgMSA0LTJsMi00LTItNHoiLz48cGF0aCBkPSJNMjcyIDEyM3EtNiAwLTcgN2wyIDUgNSAyIDUtMiAyLTUtMi01eiIvPjxwYXRoIGQ9Im0yNjYgMTc4IDIgNSA0IDIgNC0ycTMtMiAyLTRsLTEtNS01LTJxLTUgMS02IDciLz48cGF0aCBkPSJNMjY3IDMyN2gtNWwtMyAyLTIgNnYyMGg0di0xNGg2di0yaC02di02bDItMyAxLTFoNXYtM3oiLz48cGF0aCBkPSJNMjE1IDMzM3YxMmwtMSA0LTEgMi0yIDEtMiAxLTEtMS0yLTEtMS0yLTEtNHYtMTJoLTR2MTNsMiA2IDMgMiA0IDFoMWwzLTFoMXY3bC0xIDMtMiAxaC0ydjJoNGw0LTMgMS01di0yNnoiLz48cGF0aCBkPSJtOTggMzI5IDIgMiAyLTJ2LTFsLTItMXEtMiAwLTIgMiIvPjxwYXRoIGQ9Ik05OCAzMzR2MjFoNHYtMjF6Ii8+PHBhdGggZD0ibTEzOCAzMjkgMiAyIDItMnYtMWwtMi0xcS0yIDAtMiAyIi8+PHBhdGggZD0iTTEzOCAzMzN2MjJoNHYtMjJ6Ii8+PHBhdGggZD0ibTQyMyAzMjkgMiAyIDItMnYtMWwtMi0xcS0yIDAtMiAyIi8+PHBhdGggZD0iTTQyMyAzMzN2MjJoNHYtMjJ6Ii8+PHBhdGggZD0iTTM0OCAzMzN2MjBoLThxLTUtMS01LTZ2LTE0aC00djExcTEgNyAzIDhsMyAyIDQgMWgxMXYtMjJ6Ii8+PHBhdGggZD0iTTMwOSAzNDh2LTdxMC01IDUtNmg3djE4aC03cS01IDAtNS01bTEyLTIxdjZoLThsLTMgMS00IDItMiA3djJxMCA2IDMgNyAwIDIgMyAybDMgMWgxMnYtMjl6Ii8+PHBhdGggZD0iTTQ1OSAzMzN2MjJoNHYtMjBoN3E1IDEgNSA1djE1aDR2LTEycTEtNC0yLTdsLTMtMi00LTF6Ii8+PHBhdGggZD0ibTM2NyAzMzMtNCAxLTMgMnEtMyAyLTMgNnYzcTAgNCAzIDdsMyAyIDQgMWg5di0yaC05cS01IDAtNS01bC0xLTQgMS0zcTAtNSA1LTZoOXYtMnoiLz48cGF0aCBkPSJtMTUyIDMzMy0zIDJxLTMgNCAwIDdsMyAzaDNsNCAyIDEgMy02IDJoLTV2M2g3cTQgMCA3LTNsMS00LTEtMy0zLTJoLTNxLTQgMC01LTQgMC0yIDMtM2g2di0zaC01eiIvPjxwYXRoIGQ9Im04NSAzMjctMTEgMjJoLTFsLTExLTIyaC00djI4aDR2LTIwbDEwIDIwaDJsMTAtMjEgMS0xdjIyaDR2LTI4eiIvPjxwYXRoIGQ9Ik0yODIgMzI3djI4aDE5di0yaC0xNXYtMTJoMTB2LTJoLTEwdi0xMGgxNXYtMnoiLz48cGF0aCBkPSJNMTY4IDMyN3YxOXEtMSA0IDIgNmwzIDIgNCAxaDJ2LTJoLTJsLTItMS0yLTEtMS0ydi0xM2g2di0zaC02di02eiIvPjxwYXRoIGQ9Im0xOTQgMzMzLTUgMS0zIDJxLTIgMy0yIDd2MTJoNHYtMTVsMi0zIDEtMWg1di0zeiIvPjxwYXRoIGQ9Ik00MzcgMzQ3cTAtNiAyLTEwbDQtMmgxYzQgMCA1IDUgNiA2djdsLTEgMy01IDJoLTFjLTUgMC01LTUtNi02bTUtMTQtMyAxLTQgMnEtMiAxLTIgN3YybDIgNyA0IDIgMyAxaDNsMy0xIDQtMiAyLTd2LTJsLTItNy00LTItMy0xeiIvPjxwYXRoIGQ9Im0zODQgMzQ4LTEtNCAxLTNxMC01IDUtNmg4djEzcS0xIDQtNiA1aC0ycS01LTEtNS01bTUtMTUtNCAxLTQgMi0yIDh2MmwyIDYgNCAyIDIgMWg2bDItMSAxLTFoMXYyaDR2LTIyeiIvPjxwYXRoIGQ9Ik00MDcgMzI3djE5bDIgNiAzIDIgNSAxaDF2LTJoLTFsLTMtMS0xLTEtMi0ydi0xM2g2di0zaC02di02eiIvPjxwYXRoIGQ9Ik0yMzcgMzQ3cS0yLTYgMS0xMGw0LTJoMmM0IDAgNSA1IDUgNnY3bC0xIDMtNCAyaC0yYy00IDAtNS01LTUtNm01LTE0LTMgMS0zIDJxLTMgMy0zIDd2MnEwIDQgMyA3bDMgMiA0IDFoMmw0LTEgMy0yIDItN3YtMmwtMi03LTMtMi00LTF6Ii8+PHBhdGggZD0iTTEwOSAzMzN2MjJoNHYtMjBoOHE0IDEgNSA1djE1aDR2LTEybC0yLTctNC0yLTQtMXoiLz48cGF0aCBkPSJNMzUzIDI0NXEwIDMgNCA0IDUgMCA0LTQtMS01LTQtMy00IDEtNCAzIi8+PHBhdGggZD0iTTQyNyAyNTd2MjhsLTEgNS0xIDMtMyAyaC0zdjRoMWw2LTEgNC0zIDQtOXYtMzB6Ii8+PHBhdGggZD0iTTQwOSAyNDJ2NDJoNnYtNDJ6Ii8+PHBhdGggZD0iTTM5MiAyNTd2MjhsLTEgNS0xIDMtMiAyaC00bDEgNCA2LTEgNC0zIDQtOXYtMzB6Ii8+PHBhdGggZD0iTTM0OSAyNzBxMC03IDgtOGgxNnYxNmgtMjR6bTctMTNxLTEzIDEtMTQgMTR2MTNoMzh2LTI3eiIvPjxwYXRoIGQ9Ik0yNjQgMjQ1cTEgMyA0IDQgNCAwIDQtNCAwLTUtNC0zLTUgMS00IDMiLz48cGF0aCBkPSJNMTAyIDI5NXEwIDMgNCAzIDUgMSAzLTMtMS01LTMtNC0zIDEtNCA0Ii8+PHBhdGggZD0iTTExMyAyOTVxMCAzIDMgMyA0IDEgNC0zIDAtNS00LTQtNSAxLTQgNCIvPjxwYXRoIGQ9Ik0yNzUgMjQ1cTAgMyAzIDQgNCAwIDQtNCAwLTUtNC0zLTUgMS0zIDMiLz48cGF0aCBkPSJNMzY0IDI0NXEwIDMgMyA0IDQgMCA0LTQgMC01LTQtMy01IDEtMyAzIi8+PHBhdGggZD0iTTQyNiAyNDVxMCAzIDQgNCA1IDAgNC00LTEtNS00LTMtNCAxLTQgMyIvPjxwYXRoIGQ9Ik02OSAyNjJoMjFxNiAyIDcgOHY4SDY5em0yMjctMjB2MzZoLTE3di0yMWgtNnYyMWgtNjZ2LTdxMS04IDgtOWgyOHYtNWgtMjhxLTEzIDEtMTUgMTR2N2gtNTN2LTM2aC02djM2aC0xOXYtMjFoLTZ2MjFoLTEzdi02cTAtOC00LTExLTMtNC0xMS00SDYydjMybC0yIDMtMiAydjRsMy0xIDUtMyAzLTl2LTFoMjM0di00MnoiLz48cGF0aCBkPSJNNDQ5IDI3MHEwLTcgOC04aDE2djE2aC0yNXptNy0xM3EtMTMgMS0xNCAxNHYxM2gzMXYxbC0xIDUtMSAzLTIgMmgtMnY0bDUtMSA0LTMgNC05di0zMHoiLz48cGF0aCBkPSJNMzEzIDI0MnY0Mmg2di00MnoiLz48L2c+PC9zdmc+';document.getElementById('logo').src=LOGO_SRC;
+const GROUPS=[{"t": "معلمو السلمي", "re": "معلم", "re2": "السلمي"}, {"t": "معلمو الملك خالد", "re": "معلم", "re2": "خالد"}, {"t": "إداريو السلمي", "re": "اداري|ادراي", "re2": "السلمي"}, {"t": "إداريو الملك خالد", "re": "اداري|ادراي", "re2": "خالد"}, {"t": "الوكلاء والموجهون", "re": "وكيل|موجه|رائد"}, {"t": "المدير", "re": "مدير"}];
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const norm=s=>(s||'').replace(/[ًٌٍَُِّْـ]/g,'').replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+const roleOf=n=>{const m=String(n||'').match(/\(([^)]*)\)/);return norm(m?m[1]:'')};
+const nameOf=n=>String(n||'').replace(/\(.*$/,'').trim();
+const inG=(g,n)=>{const r=roleOf(n);return new RegExp(g.re).test(r)&&(!g.re2||new RegExp(g.re2).test(r))};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let PIN=localStorage.tPin||'',D=null,chart=null,cur=null,fG='',fS='un';
+const call=(p,o)=>fetch(p,Object.assign({headers:{'x-pin':PIN,'content-type':'application/json'}},o||{})).then(r=>r.json());
+
+async function login(p){PIN=p;const r=await call('/api/data').catch(()=>({}));if(r.error){$('#lerr').textContent='الرمز غير صحيح';PIN='';return false}
+ localStorage.tPin=p;$('#login').classList.add('hide');$('#app').classList.remove('hide');D=r;render();return true}
+$('#go').onclick=()=>login($('#pin').value.trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+$('#pin').onkeydown=e=>{if(e.key==='Enter')$('#go').click()};
+if(PIN)login(PIN);
+$$('[data-tab]').forEach(t=>t.onclick=()=>{$$('[data-tab]').forEach(x=>x.classList.toggle('tab-active',x===t));['dash','groups','tool','log'].forEach(k=>$('#t-'+k).classList.toggle('hide',k!==t.dataset.tab))});
+
+function pct(a,b){return b?Math.round(100*a/b):0}
+function ago(ts){if(!ts)return 'لم تتم مزامنة بعد';const m=Math.round((Date.now()-ts)/60e3);return m<1?'الآن':m<60?'قبل '+m+' د':'قبل '+Math.round(m/60)+' س'}
+function render(){
+ $('#syncInfo').innerHTML='<i class="ti ti-refresh"></i> آخر مزامنة: '+ago(D.syncAt)+'<br><span class="opacity-70">تحديث تلقائي كل دقيقة</span>';
+ $('#liveVer').textContent=D.ver;
+ const M=D.mails,big=M.filter(m=>m.sent>=10);
+ const avg=big.length?Math.round(big.reduce((a,m)=>a+pct(m.signed,m.sent),0)/big.length):0;
+ const pend=M.slice(0,10).reduce((a,m)=>a+(m.sent-m.signed),0);
+ $('#kpis').innerHTML=[['ti-files','عدد التعاميم',M.length,'#15445A'],['ti-eye','متوسط القراءة (الموسّعة)',(big.length?Math.round(big.reduce((a,m)=>a+pct(m.seen,m.sent),0)/big.length):0)+'%','#3D7EB9'],['ti-signature','متوسط التوقيع (الموسّعة)',avg+'%','#07A869'],['ti-hourglass','بانتظار التوقيع (آخر 10)',pend,'#0DA9A6']]
+  .map(k=>`<div class="card bg-base-100 shadow-sm"><div class="card-body p-4"><div class="flex items-center gap-2 text-sm opacity-70"><i class="ti ${k[0]}" style="color:${k[3]}"></i>${k[1]}</div><div class="text-3xl font-extrabold" style="color:${k[3]}">${k[2]}</div></div></div>`).join('');
+ const C=M.slice(0,10).reverse();
+ if(chart)chart.destroy();
+ chart=new Chart($('#ch'),{type:'bar',data:{labels:C.map(m=>m.t.length>28?m.t.slice(0,28)+'…':m.t),datasets:[{label:'قرأ %',data:C.map(m=>pct(m.seen,m.sent)),backgroundColor:'#3D7EB9'},{label:'وقّع %',data:C.map(m=>pct(m.signed,m.sent)),backgroundColor:'#07A869'}]},
+  options:{maintainAspectRatio:false,scales:{y:{max:100,ticks:{callback:v=>v+'%'}},x:{ticks:{font:{family:'Tajawal'},maxRotation:40}}},plugins:{legend:{labels:{font:{family:'Tajawal'}}}}}});
+ drawList();drawGroups();drawLog();
+}
+function drawList(){const q=norm($('#q').value),only=$('#onlyAll').checked;
+ $('#list').innerHTML=D.mails.filter(m=>(!q||norm(m.t).includes(q))&&(!only||m.sent>=10)).map(m=>{const r=pct(m.seen,m.sent),s=pct(m.signed,m.sent);
+  return `<div class="card bg-base-100 shadow-sm hover:shadow cursor-pointer" data-id="${m.id}"><div class="card-body p-4 gap-2">
+   <div class="flex justify-between gap-2"><div class="font-bold">${esc(m.t)}</div><div class="text-xs opacity-60 whitespace-nowrap">${esc(m.d)}</div></div>
+   <div class="grid grid-cols-3 gap-3 text-sm items-center">
+    <div>أُرسل لـ <b>${m.sent}</b>${m.f?` · <a class="link link-primary" href="${esc(m.f)}" target="_blank" onclick="event.stopPropagation()">المرفق</a>`:''}</div>
+    <div>قرأ ${m.seen} (${r}%)<div class="bar-bg"><div class="bar-in" style="width:${r}%;background:#3D7EB9"></div></div></div>
+    <div>وقّع ${m.signed} (${s}%)<div class="bar-bg"><div class="bar-in" style="width:${s}%;background:#07A869"></div></div></div>
+   </div></div></div>`}).join('')||'<div class="opacity-60 text-center p-6">لا توجد تعاميم بعد — ثبّت الأداة وافتح التحضير الذكي لتتم المزامنة.</div>';
+ $$('#list [data-id]').forEach(c=>c.onclick=()=>openM(c.dataset.id))}
+$('#q').oninput=drawList;$('#onlyAll').onchange=drawList;
+
+const ST={un:'لم يوقّع',no:'لم يفتح',seen:'قرأ ولم يوقّع',signed:'وقّع',all:'الكل'};
+function stOf(p){return p.g?'signed':p.s?'seen':'no'}
+function people(){const m=cur;let P=m.p.slice();
+ if(fG){const g=GROUPS.find(x=>x.t===fG);if(g)P=P.filter(p=>inG(g,p.n));else{const set=new Set((D.groups[fG]||[]).map(norm));P=P.filter(p=>set.has(norm(nameOf(p.n))))}}
+ return P.filter(p=>fS==='all'||(fS==='un'?!p.g:stOf(p)===fS))}
+function openM(id){cur=D.mails.find(m=>m.id===id);fG='';fS='un';$('#dT').textContent=cur.t;
+ $('#dMeta').innerHTML=esc(cur.d)+' · أُرسل لـ '+cur.sent+(cur.f?' · <a class="link link-primary" target="_blank" href="'+esc(cur.f)+'">المرفق</a>':'');drawD();$('#dlg').showModal()}
+function drawD(){const gs=['',...GROUPS.map(g=>g.t),...Object.keys(D.groups)];
+ $('#dGroups').innerHTML=gs.map(g=>`<button class="btn btn-xs ${g===fG?'btn-primary':'btn-outline'}" data-g="${esc(g)}">${g||'كل المجموعات'}</button>`).join('');
+ $$('#dGroups [data-g]').forEach(b=>b.onclick=()=>{fG=b.dataset.g;drawD()});
+ const base=fG?(()=>{const s=fS;fS='all';const x=people();fS=s;return x})():cur.p;
+ const cnt=k=>k==='all'?base.length:k==='un'?base.filter(p=>!p.g).length:base.filter(p=>stOf(p)===k).length;
+ $('#dStat').innerHTML=Object.keys(ST).map(k=>`<button class="btn btn-xs ${k===fS?'btn-secondary':'btn-ghost'}" data-s="${k}">${ST[k]} (${cnt(k)})</button>`).join('');
+ $$('#dStat [data-s]').forEach(b=>b.onclick=()=>{fS=b.dataset.s;drawD()});
+ const P=people(),ph=n=>D.phones[norm(nameOf(n))];
+ $('#dPeople').innerHTML='<table class="table table-sm"><thead><tr><th>الموظف</th><th>الحالة</th><th>التوقيع</th><th>جوال</th></tr></thead><tbody>'+P.map(p=>{const s=stOf(p);
+  return `<tr><td>${esc(p.n)}${p.rt?`<div class="text-xs text-info">ردّ: ${esc(p.rt)}</div>`:''}</td><td><span class="badge badge-sm ${s==='signed'?'badge-accent':s==='seen'?'badge-info':'badge-ghost'}">${s==='signed'?'وقّع':s==='seen'?'قرأ':'لم يفتح'}</span>${p.s?`<div class="text-xs opacity-60">فتح: ${esc(p.s)}</div>`:''}</td><td class="text-xs">${esc(p.g||'—')}</td><td>${ph(p.n)?'<i class="ti ti-circle-check text-success"></i>':'<i class="ti ti-circle-x text-error" title="لا يوجد جوال"></i>'}</td></tr>`}).join('')+'</tbody></table>';
+ const un=P.filter(p=>!p.g);$('#dSel').textContent='المعروض: '+P.length+' · غير الموقّعين منهم: '+un.length;
+ $('#remBtn').disabled=!un.length}
+$('#remBtn').onclick=()=>{const un=people().filter(p=>!p.g);
+ $('#rText').value='السلام عليكم أ. {name}\nنذكّركم بالاطلاع على تعميم «{title}» والتوقيع عليه في تطبيق التحضير الذكي.\nشاكرين تعاونكم.';
+ const ph=n=>D.phones[norm(nameOf(n))];
+ $('#rList').innerHTML='<b>المستلمون ('+un.filter(p=>ph(p.n)).length+'):</b> '+un.map(p=>esc(nameOf(p.n))+(ph(p.n)?'':' <span class="text-error">(لا جوال)</span>')).join('، ');
+ $('#rdlg').showModal()};
+$('#rGo').onclick=async()=>{const un=people().filter(p=>!p.g).map(p=>p.n);$('#rGo').disabled=true;
+ const r=await call('/api/remind',{method:'POST',body:JSON.stringify({id:cur.id,names:un,text:$('#rText').value,group:fG||'الكل'})});$('#rGo').disabled=false;
+ $('#rdlg').close();alert(r.ok?'أُضيف '+r.queued+' تذكير إلى طابور سند، وتُرسل تباعاً خلال دقائق.'+(r.missing?'\nبدون جوال: '+r.missing:''):'تعذّر: '+(r.error||''));refresh()};
+
+function drawGroups(){const S=D.staff.map(s=>s.n);
+ $('#gBuilt').innerHTML=GROUPS.map(g=>{const L=S.filter(n=>inG(g,n));return `<div class="border rounded-lg p-3"><div class="font-bold">${g.t} <span class="badge">${L.length}</span></div><div class="text-xs opacity-70 mt-1">${L.map(n=>esc(nameOf(n))).join('، ')}</div></div>`}).join('');
+ $('#gCustom').innerHTML=Object.keys(D.groups).map(k=>`<div class="border rounded-lg p-3"><div class="flex justify-between"><b>${esc(k)} <span class="badge">${D.groups[k].length}</span></b><span><button class="btn btn-xs" data-ge="${esc(k)}">تعديل</button> <button class="btn btn-xs btn-error btn-outline" data-gd="${esc(k)}">حذف</button></span></div><div class="text-xs opacity-70 mt-1">${D.groups[k].map(esc).join('، ')}</div></div>`).join('')||'<div class="opacity-60 text-sm">لا توجد مجموعات مخصصة بعد.</div>';
+ $$('[data-ge]').forEach(b=>b.onclick=()=>gEdit(b.dataset.ge));
+ $$('[data-gd]').forEach(b=>b.onclick=async()=>{if(!confirm('حذف «'+b.dataset.gd+'»؟'))return;await call('/api/groups',{method:'POST',body:JSON.stringify({del:b.dataset.gd})});refresh()})}
+function gEdit(name){const set=new Set((D.groups[name]||[]).map(norm));$('#gName').value=name||'';$('#gFind').value='';
+ $('#gPick').innerHTML=D.staff.map(s=>`<label class="flex gap-2 items-center py-1" data-n="${esc(norm(s.n))}"><input type="checkbox" class="checkbox checkbox-xs" value="${esc(nameOf(s.n))}" ${set.has(norm(nameOf(s.n)))?'checked':''}>${esc(s.n)}</label>`).join('');
+ $('#gdlg').dataset.old=name||'';$('#gdlg').showModal()}
+$('#gNew').onclick=()=>gEdit('');
+$('#gFind').oninput=()=>{const q=norm($('#gFind').value);$$('#gPick [data-n]').forEach(l=>l.classList.toggle('hide',!!q&&!l.dataset.n.includes(q)))};
+$('#gSave').onclick=async()=>{const name=$('#gName').value.trim(),names=$$('#gPick input:checked').map(i=>i.value);if(!name||!names.length)return alert('اكتب الاسم واختر الأسماء');
+ const old=$('#gdlg').dataset.old;if(old&&old!==name)await call('/api/groups',{method:'POST',body:JSON.stringify({del:old})});
+ await call('/api/groups',{method:'POST',body:JSON.stringify({name,names})});$('#gdlg').close();refresh()};
+function drawLog(){$('#logList').innerHTML=(D.log||[]).map(l=>`<div class="border-b py-2"><b>${esc(l.title)}</b> — ${esc(l.grp)} · ${l.n} تذكير<div class="text-xs opacity-60">${new Date(l.at).toLocaleString('ar-SA')}</div></div>`).join('')||'<div class="opacity-60">لا توجد تذكيرات مرسلة بعد.</div>'}
+
+// الربط مع الأداة
+$('#pairBtn').onclick=async()=>{if(document.documentElement.dataset.taameemExt===undefined){$('#pairState').innerHTML='<span class="text-error">لم أجد الأداة في هذا المتصفح — ثبّتها ثم حدّث الصفحة.</span>';return}
+ const r=await call('/api/pairtoken');window.postMessage({type:'taameem-pair',token:r.token},location.origin)};
+window.addEventListener('message',e=>{if(e.source===window&&e.data&&e.data.type==='taameem-paired')$('#pairState').innerHTML='<span class="text-success"><i class="ti ti-circle-check"></i> تم ربط الأداة في هذا المتصفح</span>'});
+setTimeout(()=>{const v=document.documentElement.dataset.taameemExt;if(v!==undefined)$('#pairState').textContent='الأداة مثبّتة (إصدار '+v+')'+(document.documentElement.dataset.taameemPaired?' ومربوطة':'')},800);
+
+async function refresh(){const r=await call('/api/data').catch(()=>null);if(r&&!r.error){D=r;render();if(cur&&$('#dlg').open){cur=D.mails.find(m=>m.id===cur.id)||cur;drawD()}}}
+setInterval(()=>{if(PIN&&document.visibilityState==='visible')refresh()},60e3);
+</script>
+</body>
+</html>
