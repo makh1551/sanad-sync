@@ -7,7 +7,7 @@ async function asset(name, type, ctx) {
     r = new Response(g.body, { headers: { 'content-type': type, 'cache-control': 'public, max-age=60' } }); ctx.waitUntil(cache.put(key, r.clone())); }
   return r;
 }
-const VER = "1.4.1";
+const VER = "1.5.0";
 const GROUPS = [{"t": "معلمو السلمي", "re": "معلم", "re2": "السلمي"}, {"t": "معلمو الملك خالد", "re": "معلم", "re2": "خالد"}, {"t": "إداريو السلمي", "re": "اداري|ادراي", "re2": "السلمي"}, {"t": "إداريو الملك خالد", "re": "اداري|ادراي", "re2": "خالد"}, {"t": "كل المعلمين", "re": "معلم"}, {"t": "كل الإداريين", "re": "اداري|ادراي"}, {"t": "القيادة", "re": "مدير|وكيل"}, {"t": "الوكلاء", "re": "وكيل"}, {"t": "الموجهون ورائد النشاط", "re": "موجه|رائد"}, {"t": "المدير", "re": "مدير"}];
 const J = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { 'content-type': 'application/json;charset=utf-8', 'cache-control': 'no-store' } });
 const norm = s => String(s || '').replace(/[ًٌٍَُِّْـ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();

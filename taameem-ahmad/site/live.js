@@ -6,7 +6,7 @@
   const S = document.currentScript || document.querySelector('script[data-taameem]');
   const TK = (S && S.dataset.token) || '';
   const BASE = 'https://sk-22.wasl.uk';
-  const VER = '1.4.1';
+  const VER = '1.5.0';
   const norm = s => (s || '').replace(/[ًٌٍَُِّْـ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
   const GROUPS = [{"t": "معلمو السلمي", "re": "معلم", "re2": "السلمي"}, {"t": "معلمو الملك خالد", "re": "معلم", "re2": "خالد"}, {"t": "إداريو السلمي", "re": "اداري|ادراي", "re2": "السلمي"}, {"t": "إداريو الملك خالد", "re": "اداري|ادراي", "re2": "خالد"}, {"t": "كل المعلمين", "re": "معلم"}, {"t": "كل الإداريين", "re": "اداري|ادراي"}, {"t": "القيادة", "re": "مدير|وكيل"}, {"t": "الوكلاء", "re": "وكيل"}, {"t": "الموجهون ورائد النشاط", "re": "موجه|رائد"}, {"t": "المدير", "re": "مدير"}];
   const roleOf = n => { const m = String(n || '').match(/\(([^)]*)\)/); return norm(m ? m[1] : ''); };
