@@ -50,7 +50,7 @@ async function grab(url) {
 
 async function post(path, pin, body) {
   const { device } = await chrome.storage.local.get('device');
-  const headers = { 'content-type': 'application/json' };
+  const headers = { 'content-type': 'application/json', 'x-ver': chrome.runtime.getManifest().version };
   if (device) headers['x-device'] = device; else headers['x-pin'] = pin || '';
   const r = await fetch(BASE + path, { method: 'POST', headers, body: JSON.stringify(body) });
   if (r.status === 401) throw new Error(device ? 'أُلغي ربط هذه الأداة. اربطها من لوحة إدارة سند' : 'رمز الدخول غير صحيح');
