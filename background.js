@@ -280,12 +280,51 @@ async function nizamRun(kind) {
   return { payload: api.plan(root()) };
 }
 
+// تُنفَّذ داخل صفحة «مدارس أبنائي»: تقرأ رابط كل مدرسة واسمها (قراءة فقط)
+async function scanSchoolsPage() {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const idOf = h => { const m = String(h).match(/\/SchoolManagment\/Actions\/Index\/([^\/?#]+)/i); return m ? m[1] : ''; };
+  let out = [];
+  for (let i = 0; i < 15; i++) {
+    out = [];
+    document.querySelectorAll('a[href*="/SchoolManagment/Actions/Index/"]').forEach(a => {
+      const id = idOf(a.href); if (!id || out.some(x => x.sid === id)) return;
+      let el = a, name = '';
+      for (let k = 0; k < 8 && el; k++, el = el.parentElement) {
+        if (/إجمالي الطلاب/.test(el.innerText || '')) { name = (el.innerText || '').split('\n').map(x => x.trim()).filter(Boolean)[0] || ''; break; }
+      }
+      out.push({ sid: id, url: a.href, name: /الصفحة الرئيسية/.test(name) ? '' : name.slice(0, 80) });
+    });
+    if (out.length) break;
+    await sleep(1000);
+  }
+  return out;
+}
+// تتعرف الأداة على المدرستين وحدها دون أن يفتح المستخدم أي صفحة
+async function discoverSchools() {
+  const tab = await chrome.tabs.create({ url: 'https://schools.madrasati.sa/Dashboards/Schools', active: false });
+  try {
+    await waitLoad(tab.id);
+    await new Promise(r => setTimeout(r, 2500));
+    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: scanSchoolsPage });
+    const L = (r && r.result) || [];
+    if (!L.length) return 0;
+    const st = await chrome.storage.local.get('madSchools'); const M = st.madSchools || {};
+    L.forEach(x => { const o = M[x.sid] || {}; M[x.sid] = { url: x.url, name: x.name || o.name || '' }; });
+    await chrome.storage.local.set({ madSchools: M, madDiscAt: Date.now() });
+    return L.length;
+  } catch (e) { return 0; }
+  finally { try { await chrome.tabs.remove(tab.id); } catch (e) {} }
+}
+
 async function syncMadrasati(pin, kind) {
   const label = kind === 'logins' ? 'دخول مدرستي' : 'الخطة الأسبوعية';
-  const st = await chrome.storage.local.get(['madrasatiUrl', 'madSchools']);
+  let st = await chrome.storage.local.get(['madrasatiUrl', 'madSchools', 'madDiscAt']);
+  const known = Object.values(st.madSchools || {}).filter(v => v && v.url);
+  if (known.length < 2 || known.some(v => !v.name) || Date.now() - (st.madDiscAt || 0) > 7 * 864e5) { await discoverSchools(); st = await chrome.storage.local.get(['madrasatiUrl', 'madSchools']); }
   let list = Object.entries(st.madSchools || {}).filter(e => e[1] && e[1].url).map(e => ({ sid: e[0], url: e[1].url, name: e[1].name || '' }));
   if (!list.length && st.madrasatiUrl) list = [{ sid: '', url: st.madrasatiUrl, name: '' }];
-  if (!list.length) return label + ': افتح صفحة «مدارس أبنائي» في منصة مدرستي مرة واحدة لتتعرف الأداة على المدرستين.';
+  if (!list.length) return label + ': لم أجد مدارس في منصة مدرستي. تأكد أن الدخول إليها مفتوح في هذا المتصفح.';
   const parts = []; let good = 0;
   for (const sc of list.slice(0, 4)) {
     const tag = sc.name ? sc.name.replace(/^ابتدائية\s*/, '').slice(0, 22) + ' ' : '';
@@ -306,7 +345,7 @@ async function syncMadrasati(pin, kind) {
     } catch (e) { parts.push(tag + 'تعذّر: ' + String(e && e.message || e).slice(0, 60)); }
     finally { try { await chrome.tabs.remove(tab.id); } catch (e) {} }
   }
-  const hint = list.length < 2 ? ' (مدرسة واحدة فقط. افتح «مدارس أبنائي» في مدرستي لتُضاف الثانية)' : '';
+  const hint = list.length < 2 ? ' (وجدت مدرسة واحدة فقط في مدرستي)' : '';
   return label + ': ' + parts.join(' · ') + (good === list.length ? ' ✅' : '') + hint;
 }
 
