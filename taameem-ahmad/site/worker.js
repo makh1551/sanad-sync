@@ -7,8 +7,8 @@ async function asset(name, type, ctx) {
     r = new Response(g.body, { headers: { 'content-type': type, 'cache-control': 'public, max-age=60' } }); ctx.waitUntil(cache.put(key, r.clone())); }
   return r;
 }
-const VER = "1.1.0";
-const GROUPS = [{"t": "معلمو السلمي", "re": "معلم", "re2": "السلمي"}, {"t": "معلمو الملك خالد", "re": "معلم", "re2": "خالد"}, {"t": "إداريو السلمي", "re": "اداري|ادراي", "re2": "السلمي"}, {"t": "إداريو الملك خالد", "re": "اداري|ادراي", "re2": "خالد"}, {"t": "الوكلاء والموجهون", "re": "وكيل|موجه|رائد"}, {"t": "المدير", "re": "مدير"}];
+const VER = "1.2.0";
+const GROUPS = [{"t": "معلمو السلمي", "re": "معلم", "re2": "السلمي"}, {"t": "معلمو الملك خالد", "re": "معلم", "re2": "خالد"}, {"t": "إداريو السلمي", "re": "اداري|ادراي", "re2": "السلمي"}, {"t": "إداريو الملك خالد", "re": "اداري|ادراي", "re2": "خالد"}, {"t": "كل المعلمين", "re": "معلم"}, {"t": "كل الإداريين", "re": "اداري|ادراي"}, {"t": "القيادة", "re": "مدير|وكيل"}, {"t": "الوكلاء", "re": "وكيل"}, {"t": "الموجهون ورائد النشاط", "re": "موجه|رائد"}, {"t": "المدير", "re": "مدير"}];
 const J = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { 'content-type': 'application/json;charset=utf-8', 'cache-control': 'no-store' } });
 const norm = s => String(s || '').replace(/[ًٌٍَُِّْـ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
 const nameOf = n => String(n || '').replace(/\(.*$/, '').trim();
@@ -24,6 +24,29 @@ async function pinOk(env, req) { const p = req.headers.get('x-pin') || ''; const
 async function syncOk(env, req) { const t = req.headers.get('x-sync') || ''; return !!t && t === (await syncToken(env)); }
 
 async function groupsAll(env) { const R = (await env.DB.prepare('SELECT name,names FROM groups ORDER BY name').all()).results || []; const o = {}; R.forEach(r => { try { o[r.name] = JSON.parse(r.names) } catch (e) { } }); return o; }
+
+// مجموعات متغيرة: منسوبو كل مدرسة، المعلمون حسب المادة (من الجدول المدرسي في sk-7)، المتأخرون عن التوقيع
+const WW = s => norm(String(s || '').replace(/\(.*?\)/g, ' ').replace(/[–—-].*$/, '')).split(/\s+/).filter(Boolean).map(x => x.replace(/^ال/, ''));
+function same(a, b) { let A = WW(a), B = WW(b); if (A.length < 2 || B.length < 2 || A[0] !== B[0]) return false; if (A.length > B.length) { const z = A; A = B; B = z; } return A.every(x => B.includes(x)); }
+const SUBJ = { 'قرآن حفظ': 'معلمو القرآن', 'لغتي': 'معلمو لغتي', 'رياضيات': 'معلمو الرياضيات', 'علوم': 'معلمو العلوم', 'إنجليزي': 'معلمو الإنجليزي', 'اجتماعيات': 'معلمو الاجتماعيات', 'رقمية': 'معلمو المهارات الرقمية', 'حياتية': 'معلمو المهارات الحياتية', 'بدنية': 'معلمو البدنية', 'فنية': 'معلمو الفنية' };
+async function dynGroups(env) {
+  const S = ((await env.DB.prepare('SELECT n FROM staff').all()).results || []).map(r => r.n);
+  const o = { 'منسوبو السلمي': [], 'منسوبو الملك خالد': [] };
+  let T = [];
+  if (env.DBI) { try { T = (await env.DBI.prepare("SELECT tenant,json_extract(data,'$.name') n,json_extract(data,'$.subject') s FROM docs WHERE col='teachers'").all()).results || []; } catch (e) { } }
+  for (const n of S) {
+    const r = roleOf(n), t = T.find(x => same(x.n, n));
+    const sch = /السلمي/.test(r) ? 's' : /خالد/.test(r) ? 'k' : t ? (t.tenant === 'salami' ? 's' : 'k') : '';
+    if (sch === 's') o['منسوبو السلمي'].push(nameOf(n)); else if (sch === 'k') o['منسوبو الملك خالد'].push(nameOf(n));
+    if (t && SUBJ[t.s] && /معلم/.test(r)) (o[SUBJ[t.s]] = o[SUBJ[t.s]] || []).push(nameOf(n));
+  }
+  const C = (await env.DB.prepare('SELECT p FROM circ').all()).results || [], cnt = {};
+  C.forEach(c => { try { JSON.parse(c.p).forEach(x => { if (!x.g) cnt[x.n] = (cnt[x.n] || 0) + 1; }); } catch (e) { } });
+  o['المتأخرون عن التوقيع (3+)'] = Object.keys(cnt).filter(k => cnt[k] >= 3).sort((a, b) => cnt[b] - cnt[a]).map(nameOf);
+  const subj = Object.values(SUBJ).filter(k => o[k]).sort((a, b) => o[b].length - o[a].length), out = { 'منسوبو السلمي': o['منسوبو السلمي'], 'منسوبو الملك خالد': o['منسوبو الملك خالد'] };
+  subj.forEach(k => out[k] = o[k]); out['المتأخرون عن التوقيع (3+)'] = o['المتأخرون عن التوقيع (3+)'];
+  return out;
+}
 
 // ملخص مضغوط لسند في KV المشترك (JAH)
 async function pushSanad(env) {
@@ -74,7 +97,7 @@ export default {
         if (b.del) await env.DB.prepare('DELETE FROM groups WHERE name=?').bind(String(b.del)).run();
         else if (b.name && Array.isArray(b.names) && b.names.length) await env.DB.prepare('INSERT OR REPLACE INTO groups(name,names) VALUES(?,?)').bind(String(b.name).slice(0, 60), JSON.stringify(b.names.map(x => nameOf(x)).slice(0, 200))).run();
       }
-      return new Response(JSON.stringify({ groups: await groupsAll(env) }), { headers: H });
+      return new Response(JSON.stringify({ groups: await groupsAll(env), dyn: await dynGroups(env) }), { headers: H });
     }
 
     // ----- واجهة اللوحة (الرمز PIN) -----
@@ -85,7 +108,7 @@ export default {
         const S = (await env.DB.prepare('SELECT n,ph,job FROM staff').all()).results || [];
         const L = (await env.DB.prepare('SELECT at,title,grp,n FROM log ORDER BY at DESC LIMIT 50').all()).results || [];
         const phones = {}; S.forEach(s => { if (s.ph) phones[norm(nameOf(s.n))] = 1; });
-        return J({ ver: VER, syncAt: +(await kvGet(env, 'sync_at')) || 0, mails: C.map(c => Object.assign(c, { p: JSON.parse(c.p || '[]') })), staff: S.map(s => ({ n: s.n, job: s.job })), phones, groups: await groupsAll(env), log: L });
+        return J({ ver: VER, syncAt: +(await kvGet(env, 'sync_at')) || 0, mails: C.map(c => Object.assign(c, { p: JSON.parse(c.p || '[]') })), staff: S.map(s => ({ n: s.n, job: s.job })), phones, groups: await groupsAll(env), dyn: await dynGroups(env), log: L });
       }
       if (p === '/api/pairtoken') return J({ token: await syncToken(env) });
       if (p === '/api/remind' && req.method === 'POST') {

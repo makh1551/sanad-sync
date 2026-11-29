@@ -6,9 +6,9 @@
   const S = document.currentScript || document.querySelector('script[data-taameem]');
   const TK = (S && S.dataset.token) || '';
   const BASE = 'https://sk-22.wasl.uk';
-  const VER = '1.1.0';
+  const VER = '1.2.0';
   const norm = s => (s || '').replace(/[ًٌٍَُِّْـ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
-  const GROUPS = [{"t": "معلمو السلمي", "re": "معلم", "re2": "السلمي"}, {"t": "معلمو الملك خالد", "re": "معلم", "re2": "خالد"}, {"t": "إداريو السلمي", "re": "اداري|ادراي", "re2": "السلمي"}, {"t": "إداريو الملك خالد", "re": "اداري|ادراي", "re2": "خالد"}, {"t": "الوكلاء والموجهون", "re": "وكيل|موجه|رائد"}, {"t": "المدير", "re": "مدير"}];
+  const GROUPS = [{"t": "معلمو السلمي", "re": "معلم", "re2": "السلمي"}, {"t": "معلمو الملك خالد", "re": "معلم", "re2": "خالد"}, {"t": "إداريو السلمي", "re": "اداري|ادراي", "re2": "السلمي"}, {"t": "إداريو الملك خالد", "re": "اداري|ادراي", "re2": "خالد"}, {"t": "كل المعلمين", "re": "معلم"}, {"t": "كل الإداريين", "re": "اداري|ادراي"}, {"t": "القيادة", "re": "مدير|وكيل"}, {"t": "الوكلاء", "re": "وكيل"}, {"t": "الموجهون ورائد النشاط", "re": "موجه|رائد"}, {"t": "المدير", "re": "مدير"}];
   const roleOf = n => { const m = String(n || '').match(/\(([^)]*)\)/); return norm(m ? m[1] : ''); };
   const nameOf = n => norm(String(n || '').replace(/\(.*$/, ''));
   const inGroup = (g, role) => new RegExp(g.re).test(role) && (!g.re2 || new RegExp(g.re2).test(role));
@@ -20,7 +20,7 @@
 .ta-line{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .ta-btn{border:0;border-radius:16px;padding:4px 12px;background:#15445A;color:#fff;cursor:pointer;font-family:inherit;font-size:13px}
 .ta-btn:hover{opacity:.85}.ta-own{background:#0DA9A6}.ta-del{background:#c0392b;padding:4px 8px}
-.ta-clear{background:#888}.ta-add{background:#07A869}.ta-custom{display:inline-flex;gap:2px}
+.ta-dyn{background:#3D7EB9}.ta-clear{background:#888}.ta-add{background:#07A869}.ta-custom{display:inline-flex;gap:2px}
 #ta-badge{position:fixed;left:14px;bottom:90px;z-index:99999;direction:rtl;background:#15445A;color:#fff;border-radius:14px;padding:8px 12px;font:13px Tajawal,sans-serif;box-shadow:0 4px 14px #0003;display:flex;gap:8px;align-items:center}
 #ta-badge button{border:0;border-radius:10px;background:#07A869;color:#fff;padding:3px 9px;cursor:pointer;font:inherit}
 #ta-badge a{color:#9fe3d0}`;
@@ -35,9 +35,9 @@
   const showBadge = () => location.pathname.startsWith('/_teachers/mails');
 
   // ---------- مجموعات المستلمين ----------
-  let CUSTOM = {};
+  let CUSTOM = {}, DYN = {};
   const api = (p, o) => fetch(BASE + p, Object.assign({ headers: { 'x-sync': TK, 'content-type': 'application/json' } }, o || {})).then(r => r.json());
-  const loadCustom = () => TK ? api('/api/groups').then(r => { CUSTOM = r.groups || {}; document.querySelectorAll('.ta-bar').forEach(b => b._render && b._render()); }).catch(() => {}) : null;
+  const loadCustom = () => TK ? api('/api/groups').then(r => { CUSTOM = r.groups || {}; DYN = r.dyn || {}; document.querySelectorAll('.ta-bar').forEach(b => b._render && b._render()); }).catch(() => {}) : null;
 
   function rows(box) {
     return [...box.querySelectorAll('.form-check')].map(fc => {
@@ -60,11 +60,15 @@
       bar.innerHTML = '<div class="ta-h"><b>تعاميم أحمد</b> — اختر مجموعة (تحدد الأسماء فقط ولا ترسل) <span class="ta-count"></span></div>';
       const line = document.createElement('div'); line.className = 'ta-line'; bar.appendChild(line);
       GROUPS.forEach(g => line.appendChild(btn(g.t, '', () => { rows(box).filter(r => inGroup(g, r.role)).forEach(r => setChecked(r, true)); count(); })));
+      const dk = Object.keys(DYN).filter(k => DYN[k].length);
+      if (dk.length) { const l2 = document.createElement('div'); l2.className = 'ta-line'; bar.appendChild(l2);
+        dk.forEach(k => l2.appendChild(btn(k + ' (' + DYN[k].length + ')', 'ta-dyn', () => { const want = new Set(DYN[k].map(norm)); rows(box).filter(r => want.has(r.name)).forEach(r => setChecked(r, true)); count(); }))); }
+      const l3 = document.createElement('div'); l3.className = 'ta-line'; bar.appendChild(l3);
       Object.keys(CUSTOM).forEach(name => {
         const w = document.createElement('span'); w.className = 'ta-custom';
         w.appendChild(btn(name, 'ta-own', () => { const want = new Set(CUSTOM[name].map(norm)); rows(box).filter(r => want.has(r.name)).forEach(r => setChecked(r, true)); count(); }));
         w.appendChild(btn('×', 'ta-del', () => { if (!confirm('حذف مجموعة «' + name + '»؟')) return; api('/api/groups', { method: 'POST', body: JSON.stringify({ del: name }) }).then(loadCustom); }));
-        line.appendChild(w);
+        l3.appendChild(w);
       });
       const tools = document.createElement('div'); tools.className = 'ta-line'; bar.appendChild(tools);
       tools.appendChild(btn('إلغاء التحديد', 'ta-clear', () => { rows(box).forEach(r => setChecked(r, false)); count(); }));
